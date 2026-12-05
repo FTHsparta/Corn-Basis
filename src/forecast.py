@@ -216,12 +216,12 @@ if __name__ == "__main__":
     #adjusted_results_3year.to_excel(f"output/adjusted_results_3year_{stamp}.xlsx")
     #adjusted_results_4year.to_excel(f"output/adjusted_results_4year_{stamp}.xlsx")
 
-    #export_results(df, f"output/corn_basis_forecast_3yrs_{stamp}.xlsx", years = 3)
-    #export_results(df, f"output/corn_basis_forecast_4yrs_{stamp}.xlsx", years = 4)
+    export_results(df, f"output/corn_basis_forecast_3yrs_{stamp}.xlsx", years = 3)
+    export_results(df, f"output/corn_basis_forecast_4yrs_{stamp}.xlsx", years = 4)
 
 
-    optimized_lambda_3yr = optimize_lambda(df, 3)
-    optimized_lambda_3yr.to_excel(f"output/optimized_lambda_3yr_{stamp}.xlsx", index = False)
+    #optimized_lambda_3yr = optimize_lambda(df, 3)
+    #optimized_lambda_3yr.to_excel(f"output/optimized_lambda_3yr_{stamp}.xlsx", index = False)
 
-    optimized_lambda_4yr = optimize_lambda(df, 4)
-    optimized_lambda_4yr.to_excel(f"output/optimized_lambda_4yr_{stamp}.xlsx", index = False)
+    #optimized_lambda_4yr = optimize_lambda(df, 4)
+    #optimized_lambda_4yr.to_excel(f"output/optimized_lambda_4yr_{stamp}.xlsx", index = False)
