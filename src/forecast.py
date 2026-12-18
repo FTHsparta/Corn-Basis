@@ -204,10 +204,10 @@ if __name__ == "__main__":
     #print(wa.loc[(2009,1), "garden_city_basis_pct_error_cents"])
     #print(wa.loc[((2026, 36), "garden_city_basis_pct_error_cents")])
     
-    #modern_information = modern_information_forecast(df, 16, "garden_city_basis", weight = 1, 3) #Calls the modern information function for garden city
-    #print(summary(modern_information["adjusted_error"].unstack())) #Turns it back int oa grid with years as rows and weeks as columns. Prints the results 
-    #print(modern_information.shape) #prints the shape of the adjusted forecast
-    #modern_information.to_excel(f"output/modern_information_forecast_{stamp}.xlsx") #outputs it to excel
+    modern_information = modern_information_forecast(df, 16, "garden_city_basis", weight = 1, years = 3) #Calls the modern information function for garden city
+    print(summary(modern_information["adjusted_error"].unstack())) #Turns it back int oa grid with years as rows and weeks as columns. Prints the results 
+    print(modern_information.shape) #prints the shape of the adjusted forecast
+    modern_information.to_excel(f"output/modern_information_3yr_forecast_{stamp}.xlsx") #outputs it to excel
 
 
 
@@ -220,8 +220,8 @@ if __name__ == "__main__":
     export_results(df, f"output/corn_basis_forecast_4yrs_{stamp}.xlsx", years = 4)
 
 
-    #optimized_lambda_3yr = optimize_lambda(df, 3)
-    #optimized_lambda_3yr.to_excel(f"output/optimized_lambda_3yr_{stamp}.xlsx", index = False)
+    optimized_lambda_3yr = optimize_lambda(df, 3)
+    optimized_lambda_3yr.to_excel(f"output/optimized_lambda_3yr_{stamp}.xlsx", index = False)
 
-    #optimized_lambda_4yr = optimize_lambda(df, 4)
-    #optimized_lambda_4yr.to_excel(f"output/optimized_lambda_4yr_{stamp}.xlsx", index = False)
+    optimized_lambda_4yr = optimize_lambda(df, 4)
+    optimized_lambda_4yr.to_excel(f"output/optimized_lambda_4yr_{stamp}.xlsx", index = False)
