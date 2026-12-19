@@ -2,7 +2,7 @@ import scipy as stat
 import pandas as pd
 import numpy as np
 from basis import build_dataset
-from forecast import weekly_detail, modern_information_forecast, make_grid, optimize_lambda, MARKET
+from forecast import modern_information_forecast, make_grid, optimize_lambda, MARKET
 YEARS = [3, 4]
 
 # def dataset(cash_path, futures_path):
@@ -13,7 +13,7 @@ YEARS = [3, 4]
 #         "Kansas_City_3yr_error": old_3["error"].dropna().abs(),
 #         "Kansas_City_4yr_error": old_4["error"].dropna().abs()
 #     })
-#     assert df.isna().sum().sum() == 0, "There are missing values in the df"
+#     assert df.isna().sum().sum() == 0, "There are missinv xcg values in the df"
 #     assert len(df) == 920, "Missing values"
 #     return df
 def get_lambda(results, series, basis): #resuls is the optimized lambda function from forecast.py, series is what series the code is running on, and basis is what type of basis
@@ -43,6 +43,14 @@ def dataset(df, market, optimal_lambda_3, optimal_lambda_4): #grabs the build_da
     assert len(table) == 901
     return table
 
+def mae_table(df, optimal_lambda_3, optimal_lambda_4):
+    table = {}
+    for market in MARKET: 
+        mae = dataset(df, market, optimal_lambda_3, optimal_lambda_4).mean()
+        table[f"{market}"] = mae
+
+    table = pd.DataFrame(table).round(2)
+    return table
 
 def significance_test(table): #grabs the dataset functions data table
     names = list(table.columns) #creates a series of the column names
@@ -69,13 +77,16 @@ if __name__ == "__main__":
 
     stamp = pd.Timestamp.today().strftime("%Y%m%d")
 
-    with pd.ExcelWriter(f"output/ttest_matrix_h16_{stamp}.xlsx") as writer:
-        for market in MARKET: 
-            table = dataset(df, market, optimal_lambda_3, optimal_lambda_4)
-            t, p = significance_test(table)
-            table.to_excel(writer, sheet_name = f"{market}_errors")
-            t.to_excel(writer, sheet_name = f"{market}_t")
-            p.to_excel(writer, sheet_name = f"{market}_p")
+    with pd.ExcelWriter(f"output/ttest_matrix_h16_{stamp}.xlsx") as writer: #opens the workput and sets the output
+        for market in MARKET: #loops over every market
+            table = dataset(df, market, optimal_lambda_3, optimal_lambda_4) #grabs the optimal lambda for the market currently being looped
+            t, p = significance_test(table) #calculates the t and p value for those markets
+            table.to_excel(writer, sheet_name = f"{market}_errors") #creates a page with the errors
+            t.to_excel(writer, sheet_name = f"{market}_t") #creates a page with the t-tests
+            p.to_excel(writer, sheet_name = f"{market}_p") #creates a page with the p-tests
+
+    mae_table(df, optimal_lambda_3, optimal_lambda_4).to_excel(f"output/mae_table_h16_{stamp}.xlsx")
+
 
     #print(get_lambda(optimal_lambda_3, "kansas_city_basis", "absolute"))
     #print(get_lambda(optimal_lambda_4,"kansas_city_basis_pct", "pct_cents"))
