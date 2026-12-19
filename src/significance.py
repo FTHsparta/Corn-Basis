@@ -44,16 +44,43 @@ def dataset(df, market, optimal_lambda_3, optimal_lambda_4): #grabs the build_da
     return table
 
 
-#def significance_test(df):
-    #t_stat = stat.stats.ttest_rel(df["Kansas_City_3yr_error"], df["Kansas_City_4yr_error"])
-    #return t_stat
+def significance_test(table): #grabs the dataset functions data table
+    names = list(table.columns) #creates a series of the column names
+    t_table = pd.DataFrame(index = names, columns = names, dtype = float) #creates the column and row names for the t_test
+    p_table = pd.DataFrame(index = names, columns = names, dtype = float) #creates the column and row names for the p_test
+    for row in names: #if the column name == row name than it doesn't calculate the t_test for that cell
+        for col in names:
+            if row == col: 
+                pass
+            else:
+                results = stat.stats.ttest_rel(table[row], table[col]) #grabs the results
+                t_table.loc[row,col] = results.statistic #grabs the t_test value and puts it in the corresponding cell
+                p_table.loc[row, col] = results.pvalue #grabs the p_test value and puts it in the corresponding cell
+                
+                
+    return t_table, p_table #returns both tables
 
 
 
 if __name__ == "__main__":
-    df = build_dataset("data/raw/Grainpr.xlsx", "data/raw/cornfutures.xlsx")
-    optimal_lambda_3 = optimize_lambda(df, 3)
-    optimal_lambda_4 = optimize_lambda(df, 4)
-    print(get_lambda(optimal_lambda_3, "kansas_city_basis", "absolute"))
-    print(get_lambda(optimal_lambda_4,"kansas_city_basis_pct", "pct_cents"))
-    dataset(df, "kansas_city", optimal_lambda_3, optimal_lambda_4).to_excel("output/kansas_city_ttest_table.xlsx")
+    df = build_dataset("data/raw/Grainpr.xlsx", "data/raw/cornfutures.xlsx") #base df
+    optimal_lambda_3 = optimize_lambda(df, 3) #optimized 3-year lambda df
+    optimal_lambda_4 = optimize_lambda(df, 4) #optimized 4-year lambda df
+
+    stamp = pd.Timestamp.today().strftime("%Y%m%d")
+
+    with pd.ExcelWriter(f"output/ttest_matrix_h16_{stamp}.xlsx") as writer:
+        for market in MARKET: 
+            table = dataset(df, market, optimal_lambda_3, optimal_lambda_4)
+            t, p = significance_test(table)
+            table.to_excel(writer, sheet_name = f"{market}_errors")
+            t.to_excel(writer, sheet_name = f"{market}_t")
+            p.to_excel(writer, sheet_name = f"{market}_p")
+
+    #print(get_lambda(optimal_lambda_3, "kansas_city_basis", "absolute"))
+    #print(get_lambda(optimal_lambda_4,"kansas_city_basis_pct", "pct_cents"))
+    #dataset(df, "kansas_city", optimal_lambda_3, optimal_lambda_4).to_excel("output/kansas_city_ttest_table.xlsx")
+
+    #t, p = significance_test(dataset(df, "kansas_city", optimal_lambda_3, optimal_lambda_4))
+    #t.to_excel("output/kansas_city_ttest_table.xlsx")
+    #p.to_excel("output/kansas_city_ptest_table.xlsx")
