@@ -43,14 +43,14 @@ def dataset(df, market, optimal_lambda_3, optimal_lambda_4): #grabs the build_da
     assert len(table) == 901
     return table
 
-def mae_table(df, optimal_lambda_3, optimal_lambda_4):
-    table = {}
+def mae_table(df, optimal_lambda_3, optimal_lambda_4): 
+    table = {} #creates an empty dictionary with market as key
     for market in MARKET: 
-        mae = dataset(df, market, optimal_lambda_3, optimal_lambda_4).mean()
-        table[f"{market}"] = mae
+        mae = dataset(df, market, optimal_lambda_3, optimal_lambda_4).mean() #mean finds the average of the column of errors which happens to be the MAE
+        table[f"{market}"] = mae #saves the mae with the corresponding market name
 
-    table = pd.DataFrame(table).round(2)
-    return table
+    table = pd.DataFrame(table).round(2) #rounds to 2 decimal places
+    return table 
 
 def significance_test(table): #grabs the dataset functions data table
     names = list(table.columns) #creates a series of the column names

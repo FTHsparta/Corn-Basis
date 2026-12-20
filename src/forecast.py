@@ -106,13 +106,13 @@ def week_all(df, years = 3):
 
     return results
 
-def optimize_lambda(df, years = 3):
+def optimize_lambda(df, years = 3, horizons = HORIZON):
 
     lambdas = np.linspace(0, 1, 101) #creates a list of 101 evenly spaced numbers between 0 and 1, which will be used as weights for the modern information forecast
     results = []
     nearby = make_grid(df, "nearby").stack() #creates a grid of nearby prices for each week and year
     for col in SERIES:
-        for horizon in HORIZON:
+        for horizon in horizons:
             errors = []
             errors_cents = []
             for weight in lambdas:
