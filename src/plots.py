@@ -66,24 +66,30 @@ def plot_errors_scatter(df, path):
     plt.close(fig)
 
 def lambdas_mae_graph(df, path, years = 3, horizon = 16):
-    fig, ax = plt.subplots(figsize=(10, 5))
-    lambdas = np.linspace(0, 1, 101)
-    results = []
-    for col in ["kansas_city_basis", "dodge_city_basis", "garden_city_basis"]:
+    fig, ax = plt.subplots(figsize=(6.5, 4)) #formats the graph to word
+    lambdas = np.linspace(0, 1, 101) #creates 101 lambdas to test
+    names = ["kansas_city_basis", "dodge_city_basis", "garden_city_basis"] #the three names for each line
+    markers = ["o", "s", "^"] #the different markers for each line
+    best_lambda = [] #list with each best lambda per name
+    best_mae = [] #list with corresponding best mae for each best lambda
+    for name, marker in zip(names, markers): #loops over names and markers
+        maes = [] #empty list to append latter
         for weight in lambdas:
-            table = modern_information_forecast(df, horizon, col, weight, years)
-            mae = table["adjusted_error"].abs().mean()
-            results.append((col, weight, mae))
+            table = modern_information_forecast(df, horizon, name, weight, years) #creates the modern information forecast table
+            mae = table["adjusted_error"].abs().mean() #takes the adjusted errors absolute value and means (MAE)
+            maes.append(mae) #appends it to the empty maes list
+        curve = pd.Series(maes, index = lambdas) #creates a series with maes as the columns and lambdas as the rows
+        best_lambda.append(curve.idxmin()) #finds the minimum lambda by finding the minimum index
+        best_mae.append(curve.min()) #finds the minimum mae by finding the minimum column
+        ax.plot(curve.index, curve.values, marker = marker, markevery = 10, label = name.replace("_basis", "").replace("_", " ").title()) #graphs the .index (lambdas) on the x-axis
+                                                                                                                                          #and the .values (MAEs) on the y-axis. Then it marks every 10 lambdas and renames them.
 
-
-    ax.plot([r[1] for r in results if r[0] == "kansas_city_basis"], [r[2] for r in results if r[0] == "kansas_city_basis"], label="Kansas City")
-    ax.plot([r[1] for r in results if r[0] == "dodge_city_basis"], [r[2] for r in results if r[0] == "dodge_city_basis"], label="Dodge City")
-    ax.plot([r[1] for r in results if r[0] == "garden_city_basis"], [r[2] for r in results if r[0] == "garden_city_basis"], label="Garden City")
-    ax.set_title(f"Mean absolute error vs. lambda for {years}-year moving average with {horizon}-week forecast horizon")
+    ax.scatter(best_lambda, best_mae, color = "black", zorder = 3, marker = "*", label = "Optimal lambda") # after the loop plots the saved optimal lambdas and their corresponding mae         
+    ax.set_title(f"Mean absolute error vs. lambda for {years}-year moving average \n with {horizon}-week forecast horizon") 
     ax.set_xlabel("Lambda")
     ax.set_ylabel("Mean Absolute Error (cents/bu)")
     ax.legend()
-
+    ax.grid(alpha = .3)
     fig.tight_layout()
     fig.savefig(path, dpi=300)
     plt.close(fig)
@@ -120,6 +126,6 @@ if __name__ == "__main__":
     #lambdas_mae_graph(df, f"output/optimal_lambda_mae_3yrs_20.png", years=3, horizon=20)
     #lambdas_mae_graph(df, f"output/optimal_lambda_mae_3yrs_24.png", years = 3, horizon = 24)
     optimal_vs_horizon(df, f"output/optimal_lambda_vs_horizon_3yrs.png", years = 3, horizons = HORIZON)
-    #lambdas_mae_graph(df, f"output/optimal_lambda_mae_3yrs_16.png", years=3, horizon=16)
-    #lambdas_mae_graph(df, f"output/optimal_lambda_mae_3yrs_20.png", years=3, horizon=20)
-    #lambdas_mae_graph(df, f"output/optimal_lambda_mae_3yrs_24.png", years = 3, horizon = 24)
+    lambdas_mae_graph(df, f"output/optimal_lambda_mae_3yrs_16.png", years=3, horizon=16)
+    lambdas_mae_graph(df, f"output/optimal_lambda_mae_3yrs_20.png", years=3, horizon=20)
+    lambdas_mae_graph(df, f"output/optimal_lambda_mae_3yrs_24.png", years = 3, horizon = 24)
