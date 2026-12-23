@@ -1,8 +1,9 @@
-import scipy as stat
 import pandas as pd
 import numpy as np
 from basis import build_dataset
 from forecast import modern_information_forecast, make_grid, optimize_lambda, MARKET
+import statsmodels.api as sm
+
 YEARS = [3, 4]
 
 # def dataset(cash_path, futures_path):
@@ -20,27 +21,38 @@ def get_lambda(results, series, basis): #resuls is the optimized lambda function
     specific_lambda = results[(results["series"] == series) & (results["horizon"] == 16) & (results["basis"] == basis)] #filters for the specific lambda called with a horizon of 16
     return specific_lambda["optimal lambda"].iloc[0] #returns that number
 
-def dataset(df, market, optimal_lambda_3, optimal_lambda_4): #grabs the build_dataset table, optimal 3-year lambda table, optimal 4-year lambda table,  
+def dataset(df, market, optimal_lambda_3, optimal_lambda_4, plus_info = True): #grabs the build_dataset table, optimal 3-year lambda table, optimal 4-year lambda table,  
 
     three = modern_information_forecast(df, 16, f"{market}_basis", get_lambda(optimal_lambda_3, f"{market}_basis", "absolute"), 3) #grabs the modern information forecast table with the corresponding optimal lambda 
     threepercentage = modern_information_forecast(df, 16, f"{market}_basis_pct", get_lambda(optimal_lambda_3, f"{market}_basis_pct", "pct_cents"), 3) #same thing
     four = modern_information_forecast(df, 16, f"{market}_basis", get_lambda(optimal_lambda_4, f"{market}_basis", "absolute"), 4) #same thing
     fourpercentage = modern_information_forecast(df, 16, f"{market}_basis_pct", get_lambda(optimal_lambda_4, f"{market}_basis_pct", "pct_cents"), 4) #same thing
 
-    table = pd.DataFrame({ #left side: column header. right side: what goes in it. If there is a percentage on the right side 
-                           #than it gets multiplied by the nearby basis of the make_grid table to convert it back into cents
-                            
-        "3yr Abs": three["error"].abs(),
-        "3yr Abs plus info": three["adjusted_error"].abs(),
-        "3yr %": (threepercentage["error"] * make_grid(df, "nearby").stack()).abs(),
-        "3yr % plus info": (threepercentage["adjusted_error"] * make_grid(df, "nearby").stack()).abs(),
-        "4yr Abs": four["error"].abs(),
-        "4yr Abs plus info": four["adjusted_error"].abs(),
-        "4yr %": (fourpercentage["error"] * make_grid(df, "nearby").stack()).abs(),
-        "4yr % plus info": (fourpercentage["adjusted_error"] * make_grid(df, "nearby").stack()).abs(),
-    })
-    table = table.dropna() #drops all the empty cells from the plus info columns that have 16 missing weeks of data (because of the 16 week horizon used in the modern info forecast)
-    assert len(table) == 901
+    if plus_info == False: #if their is no table it creates a no-current information table
+        table = pd.DataFrame({
+            "3yr Abs": three["error"].abs(),
+            "3yr %": (threepercentage["error"] * make_grid(df, "nearby").stack()).abs(),
+            "4yr Abs": four["error"].abs(),
+            "4yr %": (fourpercentage["error"] * make_grid(df, "nearby").stack()).abs(),
+        })
+        table = table.dropna()
+        assert len(table) == 920 #if the table has no current information than the length is 19 weeks longer
+    else:
+        table = pd.DataFrame({ #left side: column header. right side: what goes in it. If there is a percentage on the right side 
+                            #than it gets multiplied by the nearby basis of the make_grid table to convert it back into cents
+                            #this table contains current information
+                                
+            "3yr Abs": three["error"].abs(),
+            "3yr Abs plus info": three["adjusted_error"].abs(),
+            "3yr %": (threepercentage["error"] * make_grid(df, "nearby").stack()).abs(),
+            "3yr % plus info": (threepercentage["adjusted_error"] * make_grid(df, "nearby").stack()).abs(),
+            "4yr Abs": four["error"].abs(),
+            "4yr Abs plus info": four["adjusted_error"].abs(),
+            "4yr %": (fourpercentage["error"] * make_grid(df, "nearby").stack()).abs(),
+            "4yr % plus info": (fourpercentage["adjusted_error"] * make_grid(df, "nearby").stack()).abs(),
+        })
+        table = table.dropna() #drops all the empty cells from the plus info columns that have 16 missing weeks of data (because of the 16 week horizon used in the modern info forecast)
+        assert len(table) == 901 #makes sure the table is the correct length
     return table
 
 def mae_table(df, optimal_lambda_3, optimal_lambda_4): 
@@ -52,7 +64,7 @@ def mae_table(df, optimal_lambda_3, optimal_lambda_4):
     table = pd.DataFrame(table).round(2) #rounds to 2 decimal places
     return table 
 
-def significance_test(table): #grabs the dataset functions data table
+def significance_test(table, lag): #grabs the dataset functions data table
     names = list(table.columns) #creates a series of the column names
     t_table = pd.DataFrame(index = names, columns = names, dtype = float) #creates the column and row names for the t_test
     p_table = pd.DataFrame(index = names, columns = names, dtype = float) #creates the column and row names for the p_test
@@ -61,9 +73,15 @@ def significance_test(table): #grabs the dataset functions data table
             if row == col: 
                 pass
             else:
-                results = stat.stats.ttest_rel(table[row], table[col]) #grabs the results
-                t_table.loc[row,col] = results.statistic #grabs the t_test value and puts it in the corresponding cell
-                p_table.loc[row, col] = results.pvalue #grabs the p_test value and puts it in the corresponding cell
+                difference = table[row] - table[col] #finds the differentt between all of the errors
+                ones = np.ones(len(difference)) # creates a column of ones for the OLS regression
+                results = sm.OLS(difference, ones).fit( #performs the OLS regression with Newey-West standard errors
+                    cov_type="HAC", #uses Heteroskedasticity and Autocorrelation Consistent (HAC) standard errors
+                    cov_kwds={"maxlags": lag, "use_correction": True}, # sets the lag number and applies the correction for small sample sizes
+                    use_t=True, #uses the t-distribution for the hypothesis test
+                )
+                t_table.loc[row,col] = results.tvalues.iloc[0] #grabs the t_test value and puts it in the corresponding cell
+                p_table.loc[row, col] = results.pvalues.iloc[0] #grabs the p_test value and puts it in the corresponding cell
                 
                 
     return t_table, p_table #returns both tables
@@ -74,19 +92,19 @@ if __name__ == "__main__":
     df = build_dataset("data/raw/Grainpr.xlsx", "data/raw/cornfutures.xlsx") #base df
     optimal_lambda_3 = optimize_lambda(df, 3) #optimized 3-year lambda df
     optimal_lambda_4 = optimize_lambda(df, 4) #optimized 4-year lambda df
-
+    lag = 4
     stamp = pd.Timestamp.today().strftime("%Y%m%d")
 
-    with pd.ExcelWriter(f"output/ttest_matrix_h16_{stamp}.xlsx") as writer: #opens the workput and sets the output
+    with pd.ExcelWriter(f"output/Newey-West_ttest_matrix_h16_{lag}_{stamp}.xlsx") as writer: #opens the workput and sets the output
         for market in MARKET: #loops over every market
-            table = dataset(df, market, optimal_lambda_3, optimal_lambda_4) #grabs the optimal lambda for the market currently being looped
-            t, p = significance_test(table) #calculates the t and p value for those markets
+            table = dataset(df, market, optimal_lambda_3, optimal_lambda_4, False) #grabs the optimal lambda for the market currently being looped
+            t, p = significance_test(table, lag) #calculates the t and p value for those markets with the specified lag
             table.to_excel(writer, sheet_name = f"{market}_errors") #creates a page with the errors
-            t.to_excel(writer, sheet_name = f"{market}_t") #creates a page with the t-tests
-            p.to_excel(writer, sheet_name = f"{market}_p") #creates a page with the p-tests
+            t.to_excel(writer, sheet_name = f"{market}_t") #creates a page with the Newey-West t-tests
+            p.to_excel(writer, sheet_name = f"{market}_p") #creates a page with the Newey-West p-tests
 
-    mae_table(df, optimal_lambda_3, optimal_lambda_4).to_excel(f"output/mae_table_h16_{stamp}.xlsx")
-
+    #mae_table(df, optimal_lambda_3, optimal_lambda_4).to_excel(f"output/mae_table_h16_{stamp}.xlsx")
+    print("Saved")
 
     #print(get_lambda(optimal_lambda_3, "kansas_city_basis", "absolute"))
     #print(get_lambda(optimal_lambda_4,"kansas_city_basis_pct", "pct_cents"))
