@@ -64,8 +64,37 @@ def load_merged(cash_path, futures_path):
     assert len(merged) == 1925, f"Expected 1925 merged rows, got {len(merged)}"
     return merged
 
+
+def rollover(futures_path):
+    futures = load_futures(futures_path) 
+    col = ["mar", "may", "jul", "sep", "dec"] #cols of the futures table
+    futures["contract"] = "none" #creates a row of "nones"
+    for c in col: #for every column
+        close = (futures[c] - futures["nearby"]).abs() < .0002 #if the futures price of that col is close to the nearby
+        futures.loc[close, "contract"] = c  #than that is the nearby contract
+    futures["last_week"] = futures["contract"].shift() #creates a new col that is the contract column up on3e
+    changed = futures["contract"] != futures["last_week"]  #compares those to and inputs a boolean for each row
+    table = pd.DataFrame({ #creates a df with everything calculated before
+        "date": futures["date"],
+        "mar": futures["mar"],
+        "may": futures["may"],
+        "jul": futures["jul"],
+        "sep": futures["sep"],
+        "dec": futures["dec"],
+        "nearby": futures["nearby"],
+        "contract": futures["contract"],
+        "last_week": futures["last_week"],
+        "changed": changed
+    })
+    table["date"] = pd.to_datetime(table["date"]) #converts the dates to datetime
+    study_table = table[table["date"] >= "2005-01-01"] #cuts everything before the start date 
+    return study_table.dropna() #drops empty cells
+
 if __name__ == "__main__":
     cash_path = "data/raw/Grainpr.xlsx"
     futures_path = "data/raw/cornfutures.xlsx"
-    merged = load_merged(cash_path, futures_path)
-    merged.to_excel("output/merged_data.xlsx", index=  False)
+    #merged = load_merged(cash_path, futures_path)
+    #merged.to_excel("output/merged_data.xlsx", index=  False)
+    study_sample = rollover(futures_path)
+    study_sample.to_excel("output/table_futures.xlsx", index = False)
+    print("saved")
