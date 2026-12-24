@@ -92,20 +92,40 @@ if __name__ == "__main__":
     df = build_dataset("data/raw/Grainpr.xlsx", "data/raw/cornfutures.xlsx") #base df
     optimal_lambda_3 = optimize_lambda(df, 3) #optimized 3-year lambda df
     optimal_lambda_4 = optimize_lambda(df, 4) #optimized 4-year lambda df
-    lag = 4
     stamp = pd.Timestamp.today().strftime("%Y%m%d")
 
-    with pd.ExcelWriter(f"output/Newey-West_ttest_matrix_h16_{lag}_{stamp}.xlsx") as writer: #opens the workput and sets the output
-        for market in MARKET: #loops over every market
-            table = dataset(df, market, optimal_lambda_3, optimal_lambda_4, False) #grabs the optimal lambda for the market currently being looped
-            t, p = significance_test(table, lag) #calculates the t and p value for those markets with the specified lag
-            table.to_excel(writer, sheet_name = f"{market}_errors") #creates a page with the errors
-            t.to_excel(writer, sheet_name = f"{market}_t") #creates a page with the Newey-West t-tests
-            p.to_excel(writer, sheet_name = f"{market}_p") #creates a page with the Newey-West p-tests
 
+
+    with pd.ExcelWriter(f"output/Newey-West_ttest_matrix_h16_plus_info_{stamp}.xlsx") as writer: #opens the workput and sets the output
+        rows = []
+        # all of the different questions (12 in total)
+        questions = [("Absolute vs %", "3yr Abs", "3yr %"), ("Absolute vs %", "4yr Abs", "4yr %"), ("Absolute vs %", "3yr Abs plus info", "3yr % plus info"), ("Absolute vs %", "4yr Abs plus info", "4yr % plus info"),("3 vs 4 years", "3yr Abs", "4yr Abs"), ("3 vs 4 years", "3yr %", "4yr %"), ("3 vs 4 years","3yr Abs plus info", "4yr Abs plus info"), ("3 vs 4 years","3yr % plus info", "4yr % plus info"), ("current info", "3yr Abs", "3yr Abs plus info"), ("current info", "3yr %", "3yr % plus info"), ("current info", "4yr Abs", "4yr Abs plus info"), ("current info", "4yr %", "4yr % plus info")]
+        for market in MARKET: #loops over every market
+            table = dataset(df, market, optimal_lambda_3, optimal_lambda_4, True) #creates df with current info true
+            table.to_excel(writer, sheet_name = f"{market}_errors") #creates the errors sheet
+            p_table = {} #empty dictionary for the p_values
+            for lag, row in zip([4, 6, 12 ,15], [0, 10, 20, 30]): # four tested lags and four different start rows
+                    t,p = significance_test(table,lag)
+                    p_table[lag] = p
+                    t.to_excel(writer, sheet_name = f"{market}_t", startrow = row, index_label= f"Lag {lag}") #creates the 4 different t-tables in excel
+                    p.to_excel(writer, sheet_name = f"{market}_p", startrow = row, index_label = f"Lag {lag}") #creates the 4 differrent p-tables in excel
+
+
+            for question, first, second in questions: #for the questions and the two different parts
+                line = {"Market": market, "Question": question, "First": first, "Second": second} #creates the columns
+                gap = table[first].mean() - table[second].mean() #finds the gap between the first and second (in cents)
+                line["Gap"] = gap #creates the row to display the gap
+                for lag in [4, 6, 12 ,15]: #for all these lags
+                    line[f"Lag {lag}"] = p_table[lag].loc[first, second] #grabs the associated p-value that's in the first's column and the second's row
+                rows.append(line) #adds to the rows dictionary
+
+        matrix = pd.DataFrame(rows) #creates a df of it
+        matrix.to_excel(writer, sheet_name = "summary", index= False) #sends it to excel    
     #mae_table(df, optimal_lambda_3, optimal_lambda_4).to_excel(f"output/mae_table_h16_{stamp}.xlsx")
     print("Saved")
 
+
+    
     #print(get_lambda(optimal_lambda_3, "kansas_city_basis", "absolute"))
     #print(get_lambda(optimal_lambda_4,"kansas_city_basis_pct", "pct_cents"))
     #dataset(df, "kansas_city", optimal_lambda_3, optimal_lambda_4).to_excel("output/kansas_city_ttest_table.xlsx")
